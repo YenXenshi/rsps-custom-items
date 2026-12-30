@@ -1,0 +1,117 @@
+diff --git a/game-server/src/main/java/com/osroyale/game/world/entity/combat/attack/FightType.java b/game-server/src/main/java/com/osroyale/game/world/entity/combat/attack/FightType.java
+index 7b109dea..86c593f0 100644
+--- a/game-server/src/main/java/com/osroyale/game/world/entity/combat/attack/FightType.java
++++ b/game-server/src/main/java/com/osroyale/game/world/entity/combat/attack/FightType.java
+@@ -52,6 +52,12 @@ public enum FightType {
+     GREATAXE_SMASH(2066, 6, 1, 43, 2, 1706, Equipment.CRUSH_OFFENSE, FightStyle.AGGRESSIVE),
+     GREATAXE_BLOCK(2062, 6, 1, 43, 3, 1705, Equipment.SLASH_OFFENSE, FightStyle.DEFENSIVE),
+ 
++    // Demonwing greataxe: custom wood-chop (10685): blade raised over the head, chopped down in front, back to the drag hold.
++    DEMONWING_CHOP(10685, 6, 1, 43, 0, 1704, Equipment.SLASH_OFFENSE, FightStyle.ACCURATE),
++    DEMONWING_HACK(10685, 6, 1, 43, 1, 1707, Equipment.SLASH_OFFENSE, FightStyle.AGGRESSIVE),
++    DEMONWING_SMASH(10685, 6, 1, 43, 2, 1706, Equipment.CRUSH_OFFENSE, FightStyle.AGGRESSIVE),
++    DEMONWING_BLOCK(10685, 6, 1, 43, 3, 1705, Equipment.SLASH_OFFENSE, FightStyle.DEFENSIVE),
++
+     CROSSBOW_ACCURATE(4230, 6, 7, 43, 0, 1772, Equipment.RANGED_OFFENSE, FightStyle.ACCURATE),
+     CROSSBOW_RAPID(4230, 5, 7, 43, 1, 1771, Equipment.RANGED_OFFENSE, FightStyle.AGGRESSIVE),
+     CROSSBOW_LONGRANGE(4230, 6, 9, 43, 2, 1770, Equipment.RANGED_OFFENSE, FightStyle.DEFENSIVE),
+diff --git a/game-server/src/main/java/com/osroyale/game/world/entity/mob/Mob.java b/game-server/src/main/java/com/osroyale/game/world/entity/mob/Mob.java
+index a02c10f2..fc6899c2 100644
+--- a/game-server/src/main/java/com/osroyale/game/world/entity/mob/Mob.java
++++ b/game-server/src/main/java/com/osroyale/game/world/entity/mob/Mob.java
+@@ -85,6 +85,13 @@ public abstract class Mob extends Entity {
+     public Position lastPosition;
+     public Position teleportTarget;
+     public Position facePosition;
++    /** Direction the model currently faces on the client (last walk step or face command). */
++    public Direction facingDirection = Direction.SOUTH;
++    /** 8-way facing order starting at north, clockwise (matches the client's atan2 facing angle). */
++    private static final Direction[] FACING_ORDER = {
++            Direction.NORTH, Direction.NORTH_EAST, Direction.EAST, Direction.SOUTH_EAST,
++            Direction.SOUTH, Direction.SOUTH_WEST, Direction.WEST, Direction.NORTH_WEST
++    };
+     public Activity activity;
+     private Optional<Animation> animation = Optional.empty();
+     public transient long nextAnimation;
+@@ -293,6 +300,7 @@ public abstract class Mob extends Entity {
+             return;
+         this.facePosition = object.getPosition();
+         this.updateFlags.add(UpdateFlag.FACE_COORDINATE);
++        turnTowards(object.getPosition());
+     }
+ 
+     public void face(Mob mob) {
+@@ -309,6 +317,21 @@ public abstract class Mob extends Entity {
+             this.facePosition = position;
+             this.updateFlags.add(UpdateFlag.FACE_COORDINATE);
+         }
++        turnTowards(position);
++    }
++
++    /**
++     * Records the 8-way direction the client turns the model to when it faces the given
++     * tile (same atan2 angle as the client's face-coordinate handling).
++     */
++    private void turnTowards(Position position) {
++        final int dx = position.getX() - getPosition().getX();
++        final int dy = position.getY() - getPosition().getY();
++        if (dx == 0 && dy == 0) {
++            return;
++        }
++        final int octant = ((int) Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) & 7;
++        this.facingDirection = FACING_ORDER[octant];
+     }
+ 
+     /**
+@@ -322,6 +345,9 @@ public abstract class Mob extends Entity {
+             this.facePosition = position;
+             this.updateFlags.add(UpdateFlag.FACE_COORDINATE);
+         }
++        if (direction != Direction.NONE) {
++            this.facingDirection = direction;
++        }
+     }
+ 
+     /**
+diff --git a/game-server/src/main/java/com/osroyale/game/world/entity/mob/movement/Movement.java b/game-server/src/main/java/com/osroyale/game/world/entity/mob/movement/Movement.java
+index 176e0213..55993baf 100644
+--- a/game-server/src/main/java/com/osroyale/game/world/entity/mob/movement/Movement.java
++++ b/game-server/src/main/java/com/osroyale/game/world/entity/mob/movement/Movement.java
+@@ -163,6 +163,7 @@ public class Movement {
+             int runDir = runPoint == null ? -1 : runPoint.dir;
+             if (runDir != -1) lastDirection = Direction.DIRECTIONS.get(runDir);
+             else if (walkDir != -1) lastDirection = Direction.DIRECTIONS.get(walkDir);
++            if (runDir != -1 || walkDir != -1) mob.facingDirection = lastDirection;
+             this.walkingDirection = walkDir;
+             this.runningDirection = runDir;
+         }
+diff --git a/game-server/src/main/java/com/osroyale/game/world/entity/mob/player/Player.java b/game-server/src/main/java/com/osroyale/game/world/entity/mob/player/Player.java
+index 78b2826d..29da6b48 100644
+--- a/game-server/src/main/java/com/osroyale/game/world/entity/mob/player/Player.java
++++ b/game-server/src/main/java/com/osroyale/game/world/entity/mob/player/Player.java
+@@ -56,6 +56,7 @@ import com.osroyale.content.tittle.PlayerTitle;
+ import com.osroyale.content.tradingpost.TradingPost;
+ import com.osroyale.game.event.impl.MovementEvent;
+ import com.osroyale.game.plugin.PluginManager;
++import com.osroyale.game.service.DemonwingDrip;
+ import com.osroyale.game.service.Highscores;
+ import com.osroyale.game.task.impl.PvPTimerTask;
+ import com.osroyale.game.task.impl.TeleblockTask;
+@@ -319,6 +320,9 @@ public class Player extends Mob {
+     public final Killstreak killstreak = new Killstreak(this);
+     public final LootingBag lootingBag = new LootingBag(this);
+     public final PlayerPunishment punishment = new PlayerPunishment(this);
++    /** Tick counter for the Demonwing greataxe blood-drip effect (see DemonwingDrip). */
++    public int demonwingDripTicks;
++
+     public final Equipment equipment = new Equipment(this);
+     public final Equipment equipment_copy = new Equipment(this);
+     public final PresetManager presetManager = new PresetManager(this);
+@@ -623,6 +627,7 @@ public class Player extends Mob {
+ 
+         action.sequence();
+         playerAssistant.sequence();
++        DemonwingDrip.tick(this);
+         sequence++;
+ 
+         if(Area.inLMSLobby(this) || Area.inLMSBuilding(this)) {

@@ -15,7 +15,8 @@ Tested on the Tarnish cache (317 layout: `seq.dat`, `spotanim.dat`, `framebases.
 | `TarnishAnimInjector.kt` | Builds, clones or deletes animation sequences in `seq.dat`. |
 | `TarnishGfxInjector.kt` | Adds the blood drop + puddle graphics (models 60010/60011, frame bases 3990/3991, frame groups 3990/3991, sequences 10680/10681, spotanims 5000/5001). |
 | `examples/demonwing_chop.spec` | Frame list for the 10-frame wood-chop swing (10685). |
-| `gfx/blood_drop.dat`, `gfx/blood_splat.dat` | Models for the falling drop and the ground puddle. |
+| `gfx/blood_drop.dat.b64`, `gfx/blood_splat.dat.b64` | Models for the falling drop and the ground puddle, stored as base64 text. `tools/unpack_gfx.py` turns them into `blood_drop.dat` and `blood_splat.dat`. |
+| `tools/unpack_gfx.py` | Small Python script that decodes the two model files. Needs Python 3. |
 | `server/DemonwingDrip.java` | Server code that sends the drip graphics. |
 | `server/tarnish-hooks.patch` | Small changes in `Player.java`, `Mob.java`, `Movement.java` and `FightType.java` that the drip and the chop need. |
 | `gradle/packing-tasks.kts` | Gradle tasks to paste into SwiftFUP. |
@@ -23,6 +24,7 @@ Tested on the Tarnish cache (317 layout: `seq.dat`, `spotanim.dat`, `framebases.
 ## Requirements
 
 - JDK 21 and internet (Gradle downloads on the first build)
+- Python 3 (only to decode the two model files)
 - [SwiftFUP](https://github.com/Jire/SwiftFUP) (the cache tool that Tarnish uses)
 - A 317 cache. **Back up the cache folder first.**
 - Stop the file server and the client before you change the cache. Start them again after.
@@ -59,6 +61,14 @@ Other modes:
 To use the chop: apply the `FightType.java` part of `server/tarnish-hooks.patch`, or point your own attack rows at 10685.
 
 ## 2. Add the blood drip graphics
+
+First decode the two model files (creates `gfx/blood_drop.dat` and `gfx/blood_splat.dat` next to the `.b64` files):
+
+```
+python tools/unpack_gfx.py
+```
+
+Then inject them into the cache:
 
 ```
 ./gradlew :packing:tarnishGfxInjector -PcachePath=<cache> -PdropDat=<tool>/gfx/blood_drop.dat -PsplatDat=<tool>/gfx/blood_splat.dat

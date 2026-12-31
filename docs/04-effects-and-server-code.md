@@ -20,7 +20,7 @@ See [Stage 1](01-build-the-model.md): effect models are tiny, every vertex in **
 
 ## 2. Decode the packed models
 
-The two blood models are stored in this repo as base64 text (`gfx/blood_drop.dat.b64`, `gfx/blood_splat.dat.b64`), because the upload path could not store binary files. Run this in the **tool folder**:
+The two blood models are stored in this repo as base64 text (`gfx/blood_drop.dat.b64`, `gfx/blood_splat.dat.b64`) so they stay plain text in git. Run this in the **tool folder**:
 
 ```
 python tools/unpack_gfx.py

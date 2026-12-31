@@ -1,5 +1,48 @@
 // Paste at the end of SwiftFUP/packing/build.gradle.kts.
 
+tasks.register<JavaExec>("tarnishModelInjector") {
+    group = ApplicationPlugin.APPLICATION_GROUP
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("org.jire.swiftfup.packing.TarnishModelInjector")
+    jvmArgs(*defaultJvmArgs)
+    enableAssertions = true
+    args(
+        project.property("cachePath").toString(),
+        project.property("itemId").toString(),
+        project.property("itemName").toString(),
+        project.property("inventoryModelId").toString(),
+        project.property("inventoryDat").toString(),
+        project.property("wieldModelId").toString(),
+        project.property("wieldDat").toString(),
+        project.property("weight").toString()
+    )
+}
+
+tasks.register<JavaExec>("tarnishModelReplace") {
+    group = ApplicationPlugin.APPLICATION_GROUP
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("org.jire.swiftfup.packing.TarnishModelReplace")
+    jvmArgs(*defaultJvmArgs)
+    enableAssertions = true
+    args(
+        project.property("cachePath").toString(),
+        project.property("modelId").toString(),
+        project.property("modelDat").toString()
+    )
+}
+
+tasks.register<JavaExec>("tarnishItemDump") {
+    group = ApplicationPlugin.APPLICATION_GROUP
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("org.jire.swiftfup.packing.TarnishItemDump")
+    jvmArgs(*defaultJvmArgs)
+    enableAssertions = true
+    args(
+        project.property("cachePath").toString(),
+        project.property("itemId").toString()
+    )
+}
+
 tasks.register<JavaExec>("tarnishGfxInjector") {
     group = ApplicationPlugin.APPLICATION_GROUP
     classpath = sourceSets.main.get().runtimeClasspath

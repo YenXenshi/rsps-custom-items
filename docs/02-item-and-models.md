@@ -76,7 +76,7 @@ Those are the exact rows the test sword script added (a minimal weapon). Add mor
 
 ## The client bug you must fix first (once)
 
-Tarnish's client reads the `obj.idx` offset table with:
+Stock Tarnish's client reads the `obj.idx` offset table with:
 
 ```java
 for (int i = 0; i < highestFileId; i++) {
@@ -88,7 +88,7 @@ That loop skips the **highest** item id — the one you just added — so the cl
 for (int i = 0; i <= highestFileId; i++) {
 ```
 
-Rebuild the client (`gradlew :game-client:shadowJar`). The axe (item 28791, the highest id) only displays right in game with this fix in place. Other definition loaders in the same codebase do it correctly (`ObjectDefinition`); check any loader you touch against a sibling.
+Rebuild the client (`gradlew :game-client:shadowJar`). If your copy already has `<=`, skip this fix. The axe (item 28791, the highest id) only displays right in game with this fix in place. Other definition loaders in the same codebase do it correctly (`ObjectDefinition`); check any loader you touch against a sibling.
 
 ## Restart order and test
 

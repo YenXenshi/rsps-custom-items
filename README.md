@@ -14,6 +14,12 @@ The **Demonwing greataxe** is the test that proves the process works. It is **no
 - The **working server code** for the chop and the blood drip, as reference.
 - The **hard-won rules** ([below](#rules-that-will-save-you-hours)) so you do not lose the days I lost.
 
+## What you need
+
+- **To follow every stage:** a 317 private server you can edit and rebuild (Tarnish is the reference: [source](https://github.com/Jire/tarnish), [cache](https://files.jire.org/cache-tarnish-218.zip)), JDK 21, Git, Python 3 (only for the packed blood models), and [SwiftFUP](https://github.com/Jire/SwiftFUP).
+- **For Stage 1 (the model):** Blender 4.5 or newer and the [RSPS TOOLKIT](https://github.com/Rooseelvis/blender-addon-rs317-667mqo-makeup) add-on. Hunyuan3D 2.1 is optional (AI image-to-3D).
+- **Back up your cache folder first.** Stop the file server and the client before any cache write.
+
 ## The process in 5 stages
 
 | Stage | What happens | Tools | Guide |
@@ -103,7 +109,7 @@ The IDs the shipped example files write by default (change them in the `.kt` fil
 1. **Back up the cache folder first.** Every tool writes straight into it.
 2. **The file server loads the cache into RAM at startup.** SwiftFUP reads every archive once and serves from memory. After any cache edit, restart the file server and the client. A running client never sees the change.
 3. **The client and the server keep separate item definitions.** The cache injector writes the client's copy (`obj.dat` / `obj.idx`). The game server reads `item_definitions.json` and `equipment_definitions.json`. Both must exist, or you get a blank icon or an item you cannot wield.
-4. **Fix the client's item offset loop before your new item becomes the highest id.** In Tarnish's `game-client/src/main/java/com/osroyale/ItemDefinition.java`, `for (int i = 0; i < highestFileId; i++)` must be `<=`. With `<`, the highest item id reads item 0's bytes. Rebuild the client.
+4. **Fix the client's item offset loop before your new item becomes the highest id.** Stock Tarnish's `game-client/src/main/java/com/osroyale/ItemDefinition.java` has `for (int i = 0; i < highestFileId; i++)`; it must be `<=`. With `<`, the highest item id reads item 0's bytes. Rebuild the client.
 5. **`Wield` is opcode 36** (`itemAction[1]`), not opcode 35. `TarnishModelInjector` writes it correctly — only a problem if you write item records by hand.
 6. **New ids only.** The item id must be above the current highest item id in `obj.idx`. The two model ids must be free and different from each other (one for inventory, one for wield).
 7. **Verify with a fresh process.** The same `CacheLibrary` can hand back the array you just wrote, so "verify" in the same instance can lie. Run `tarnishItemDump` in a new Gradle run to read the real bytes.

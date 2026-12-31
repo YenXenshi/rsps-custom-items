@@ -19,7 +19,7 @@
    - **orient** the weapon: long axis on `+Z`, blade end up, flat side facing `Y`. The test script finds the long axis with PCA and flips it so the wider half (the blade) is on `+Z`;
    - **scale** to a real weapon length in RS units (test sword: 110 units, about 400 triangles);
    - **color** it (materials / face colors);
-   - **place the grip** at the hand anchor and put the grip vertices in the right vertex group for the `SWORD` preset (see below);
+   - **place the grip** on the hand anchor and weight the mesh for the `SWORD` preset (exact recipe below);
    - **export**, and print `EXPORT OK`.
 
 Values the test sword script used:
@@ -39,6 +39,27 @@ This route gives you exact control and is fully repeatable: change a number, run
 ### C. Model it by hand in Blender
 
 Import a real 317 model to copy the scale (the RSPS TOOLKIT `.dat` importer does this), build or edit your mesh, then use the panel buttons: Weighter → priority / TSKIN → Aether materials → set export folder → Export DAT. The add-on's README explains every button.
+
+## Hand placement and skin weight (what the `SWORD` preset expects)
+
+Two things make the weapon sit in the hand instead of floating:
+
+1. **Move the mesh so the grip centre lands on the hand anchor** `HAND = (-32.2849, 0.0, 84.0625)`. The test sword shifted every vertex by `HAND - (0, 0, grip_center)`. The axe put its grip centre (design `z = 0`) on `HAND` the same way after scaling.
+2. **Put every vertex in vertex group `VSKIN50:` with weight `0.5`.** That vertex group is how the `SWORD` preset finds the hand bone; all vertices follow it.
+
+```python
+from mathutils import Vector
+
+HAND = Vector((-32.2849, 0.0, 84.0625))   # weapon-hand anchor of the SWORD preset
+shift = HAND - Vector((0, 0, grip_center))   # grip_center = z of the grip in your mesh
+for v in obj.data.vertices:
+    v.co += shift
+
+vg = obj.vertex_groups.new(name="VSKIN50:")
+vg.add([v.index for v in obj.data.vertices], 0.5, 'REPLACE')
+```
+
+Also recalculate the face normals so they point outward (Blender: Edit Mode → select all → **Shift+N**).
 
 ## The export call both scripts run
 
@@ -61,7 +82,7 @@ dat_exporter.export_dat(r"C:\AI\RS-Models\exports\my_item.dat", obj, "SWORD")
 
 A world effect (spotanim) model is tiny and skinned to one group so custom animation frames can move or scale it. The test blood effect models were built in a Blender script the same way:
 
-- **every vertex in VSKIN group 1** (weight `0.01` → skin value 1);
+- **every vertex in vertex group `VSKIN1:` with weight `0.01`** (the exporter writes vertex skin value 1 for every vertex);
 - export with the **`"DEFAULT"`** preset (no hand placement, no `_drop.dat`);
 - RS model space: `x` right, `z` depth, `-y` is up, `y = 0` is the floor. The drop starts high (`y` negative) and falls to `y = 0`; the puddle is flat at `y = 0` and scales up from its center.
 

@@ -1,266 +1,147 @@
-# Demonwing Greataxe Tool
+# Custom RuneScape Items for Your Own 317 Private Server
 
-Free, MIT-licensed kit for 317 private servers (RSPS). It adds three things:
+**How I make custom items for a 317 RSPS and load them into my own server: 3D model → `.dat` → cache item + models → animation → effects → server code. This repo is the process, the tools and the rules that make it repeatable.**
 
-1. **Wood-chop attack animation** – a custom 10-frame swing (anim 10685) for the Demonwing greataxe.
-2. **Blood drip graphics** – a falling blood drop (gfx 5000) and a ground puddle (gfx 5001) built from two custom models.
-3. **Server code** – drops the blood in front of the player while the axe is held, the player stands still, and the player is out of combat.
+The **Demonwing greataxe** is the test that proves the process works. It is **not** the point of this repo. Your own items are. Every step below is the step that was used to make the axe (and the test sword before it), with the same tools included here.
 
-It is made for Tarnish (an OsRoyale-based 317 server whose cache is served by [SwiftFUP](https://github.com/Jire/SwiftFUP)). The cache injectors also work on other 317 caches with the same file layout.
+**Start here:** [Setup once](#setup-once) → pick a stage → [Troubleshooting](docs/05-troubleshooting.md).
 
-**First time here?** Do [Setup](#setup) in order, then [Test in game](#test-in-game). If something fails, see [Troubleshooting](#troubleshooting).
+## What you get
 
-## Contents
+- A **repeatable way to turn any 3D model into a real item in a 317 cache**: inventory model, wield model, item record, server definitions.
+- A way to give it its **own attack animation** (new sequence in `seq.dat` from a frame list, or a retimed clone of an existing animation).
+- A way to add **custom effects** (models + animated spotanims, driven by the game server).
+- The **working server code** for the chop and the blood drip, as reference.
+- The **hard-won rules** ([below](#rules-that-will-save-you-hours)) so you do not lose the days I lost.
 
-- [What you need](#what-you-need)
-- [The three folders](#the-three-folders)
-- [Setup](#setup)
-- [Test in game](#test-in-game)
-- [Customize it](#customize-it)
-- [Troubleshooting](#troubleshooting)
-- [IDs this tool uses](#ids-this-tool-uses)
-- [Files in this repo](#files-in-this-repo)
-- [Use it on another server](#use-it-on-another-server)
+## The process in 5 stages
 
-## What you need
+| Stage | What happens | Tools | Guide |
+| --- | --- | --- | --- |
+| **1. The model** | Idea or image → AI image-to-3D (Hunyuan3D) or a Blender script → clean, low poly, colored, weighted to the hand → export 317 `.dat` + `_drop.dat` | Blender 4.5+, RSPS TOOLKIT add-on | [docs/01-build-the-model.md](docs/01-build-the-model.md) |
+| **2. Item + models in the cache** | Two model files go into the cache, a new item record is appended to `obj.dat` / `obj.idx`, and the game server gets its item and equipment rows | `TarnishModelInjector.kt`, `TarnishModelReplace.kt`, `TarnishItemDump.kt` | [docs/02-item-and-models.md](docs/02-item-and-models.md) |
+| **3. The animation** | A new sequence goes into `seq.dat` from a spec file, or clone an existing swing and change its speed; then wire it to the weapon | `TarnishAnimInjector.kt`, `examples/demonwing_chop.spec` | [docs/03-animation.md](docs/03-animation.md) |
+| **4. The effects** | Effect models + frame bases + frames + sequences + spotanims go into the cache; the server sends them in the world | `TarnishGfxInjector.kt`, `server/DemonwingDrip.java` | [docs/04-effects-and-server-code.md](docs/04-effects-and-server-code.md) |
+| **5. Test in game** | Restart file server + client, rebuild server if needed, spawn the item, check it | `TarnishItemDump.kt` | [docs/02](docs/02-item-and-models.md), [docs/05-troubleshooting.md](docs/05-troubleshooting.md) |
 
-- JDK 21 and internet access (Gradle downloads other needed JDKs on the first run).
-- Python 3 (only to decode the two model files).
-- Git.
-- [SwiftFUP](https://github.com/Jire/SwiftFUP).
-- A 317 cache. The Tarnish cache is here: [cache-tarnish-218.zip](https://files.jire.org/cache-tarnish-218.zip).
-- The server source (Tarnish, or another OsRoyale-based server) if you want the drip and the chop in game.
-- **Back up your cache folder first.**
-- Stop the file server and the client before you write to the cache. Start them again after.
+## TL;DR: the whole flow on one screen
 
-## The three folders
+Shown after [Setup once](#setup-once). Every `<...>` is a placeholder — replace it. IDs in the examples are just examples: pick free ones (Stage 2 explains how).
 
-The commands below run from different folders. Learn these three names first:
+```
+# STAGE 1  (Blender, once)
+# Export the weapon with the SWORD preset. You get:
+#   my_item.dat       (wield model)
+#   my_item_drop.dat  (inventory + ground model)
+
+# STAGE 2  Item + models into the cache        [run in the SwiftFUP folder]
+./gradlew :packing:tarnishModelInjector -PcachePath=<cache> -PitemId=29000 -PitemName="My Sword" -PinventoryModelId=60020 -PinventoryDat=<path>/my_item_drop.dat -PwieldModelId=60021 -PwieldDat=<path>/my_item.dat -Pweight=200
+#   then add the item + equipment rows to the server JSON  (docs/02)
+
+# STAGE 3  Optional: animation                [run in the SwiftFUP folder]
+./gradlew :packing:tarnishAnimInjector -PcachePath=<cache> -PnewAnim=10686 -PspecFile=<path>/my_chop.spec -Pstep=0 -Ploop=0 -Ppriority=6
+
+# STAGE 4  Optional: blood effect
+python tools/unpack_gfx.py                    [run in the TOOL folder]
+./gradlew :packing:tarnishGfxInjector -PcachePath=<cache> -PdropDat=<tool>/gfx/blood_drop.dat -PsplatDat=<tool>/gfx/blood_splat.dat   [SwiftFUP folder]
+
+# STAGE 5  Verify the item record in the cache [run in the SwiftFUP folder]
+./gradlew :packing:tarnishItemDump -PcachePath=<cache> -PitemId=29000
+```
+
+## Setup once
+
+1. Get [SwiftFUP](https://github.com/Jire/SwiftFUP) (the cache tool and file server Tarnish uses) if you do not have it: `git clone https://github.com/Jire/SwiftFUP.git`
+2. Get this repo: `git clone https://github.com/YenXenshi/rsps-custom-items.git` (or **Code → Download ZIP**).
+3. Copy these five files into `SwiftFUP/packing/src/main/kotlin/org/jire/swiftfup/packing/`:
+   `TarnishModelInjector.kt`, `TarnishModelReplace.kt`, `TarnishItemDump.kt`, `TarnishAnimInjector.kt`, `TarnishGfxInjector.kt`.
+4. Paste the whole of `gradle/packing-tasks.kts` at the end of `SwiftFUP/packing/build.gradle.kts`.
+5. If Gradle asks for Java 25, change `jvmToolchain(25)` to `jvmToolchain(21)` in all three files: `SwiftFUP/common/build.gradle.kts`, `SwiftFUP/packing/build.gradle.kts` and `SwiftFUP/server/build.gradle.kts`. The `packing` module needs the other two, so all three must match. The `client` module uses JDK 11; Gradle downloads it on the first run if you have internet.
+6. Only for the blood example in Stage 4: run `python tools/unpack_gfx.py` in the **tool folder**. It writes `gfx/blood_drop.dat` (1034 bytes) and `gfx/blood_splat.dat` (2623 bytes).
+
+### The three folders
 
 | Name | What it is |
 | --- | --- |
-| **Tool folder** | This repo on your disk: the folder that holds this `README.md`, `tools/`, `gfx/` and `examples/`. |
-| **SwiftFUP folder** | Your SwiftFUP checkout: the folder that holds `gradlew` and `gradlew.bat`. |
-| **Cache folder** | The cache that your file server serves to the client. It holds `main_file_cache.dat` and `main_file_cache.idx0`, `idx1`, ... On Tarnish this is `game-server/data/cache`. If your file server serves a different copy (for example `SwiftFUP/server/cache`), use that copy. The client loads models and animations from the file server, so inject the cache that the file server serves. Keep the game server copy in sync if you keep two copies. |
+| **Tool folder** | This repo on your disk: the folder with this `README.md`, `tools/`, `gfx/`, `examples/`, `server/`. |
+| **SwiftFUP folder** | Your SwiftFUP checkout: the folder with `gradlew` and `gradlew.bat`. |
+| **Cache folder** | The cache your file server serves to the client. It holds `main_file_cache.dat` and `main_file_cache.idx0`, `idx1`, ... On Tarnish this is `game-server/data/cache`. If your file server serves a different copy (for example `SwiftFUP/server/cache`), use that copy. |
 
-In every command below:
-
-- Replace `<cache>` with the full path of your **cache folder**.
-- Replace `<tool>` with the full path of your **tool folder**.
+- Replace `<cache>` with the full path of your **cache folder**, `<tool>` with the full path of your **tool folder**.
 - On Windows, write paths with forward slashes `/` (for example `C:/tarnish/game-server/data/cache`).
 - In Windows PowerShell or CMD, write `.\gradlew.bat` in place of `./gradlew`.
 - Commands that start with `./gradlew` run in the **SwiftFUP folder**.
-- `python tools/unpack_gfx.py` runs in the **tool folder**.
+- `python tools/unpack_gfx.py` runs in the **tool folder**. From another folder, run `python <tool>/tools/unpack_gfx.py` instead — the script finds its own files.
 
-## Setup
+## Worked example: the Demonwing greataxe
 
-### Step 1 – Install the injectors into SwiftFUP (once)
+Everything here was built and tested live on Tarnish (an OsRoyale-based 317 server, the cache served by SwiftFUP). These are the exact IDs the test created. Use them as a map when you read the tools.
 
-1. Get SwiftFUP if you do not have it: `git clone https://github.com/Jire/SwiftFUP.git`
-2. Get this tool: `git clone https://github.com/YenXenshi/demonwing-axe-tool.git` (or use **Code → Download ZIP** on the repo page).
-3. Copy `TarnishAnimInjector.kt` and `TarnishGfxInjector.kt` into `SwiftFUP/packing/src/main/kotlin/org/jire/swiftfup/packing/`.
-4. Paste the whole of `gradle/packing-tasks.kts` at the end of `SwiftFUP/packing/build.gradle.kts`.
-5. If Gradle asks for Java 25, change `jvmToolchain(25)` to `jvmToolchain(21)` in all three files: `SwiftFUP/common/build.gradle.kts`, `SwiftFUP/packing/build.gradle.kts` and `SwiftFUP/server/build.gradle.kts`. The `packing` module needs the other two, so all three must match. The `client` module uses JDK 11; Gradle downloads it on the first run if you have internet.
-
-### Step 2 – Decode the two blood models (once)
-
-Open a terminal in the **tool folder** and run:
-
-```
-python tools/unpack_gfx.py
-```
-
-It writes `gfx/blood_drop.dat` (1034 bytes) and `gfx/blood_splat.dat` (2623 bytes) next to the `.b64` files. Both `.dat` files must exist before Step 3.
-
-From any other folder, run `python <tool>/tools/unpack_gfx.py`. The script finds its own files.
-
-### Step 3 – Add the blood drip graphics to the cache
-
-Open a terminal in the **SwiftFUP folder** and run:
-
-```
-./gradlew :packing:tarnishGfxInjector -PcachePath=<cache> -PdropDat=<tool>/gfx/blood_drop.dat -PsplatDat=<tool>/gfx/blood_splat.dat
-```
-
-Look for a line that starts with:
-
-```
-GFX INJECT OK models=60010/60011 bases=3990/3991 groups=3990/3991 seqs=10680/10681 gfx=5000/5001 ...
-```
-
-Gradle prints its own `BUILD SUCCESSFUL` lines after it.
-
-This writes into the cache:
-
-- models `60010` (drop) and `60011` (puddle)
-- frame bases `3990` and `3991`
-- frame groups `3990` (4 drop frames) and `3991` (8 puddle frames)
-- sequences `10680` (drop fall) and `10681` (puddle spread and hold)
-- spotanims `5000` (drop) and `5001` (puddle)
-
-If a line starts with `NOTE ... already exists; replacing it`, the id was already used and the tool replaced it. If that is not OK for your cache, first change the ids (see [Change the cache ids](#change-the-cache-ids)).
-
-### Step 4 – Build the wood-chop animation
-
-In the **SwiftFUP folder**, run:
-
-```
-./gradlew :packing:tarnishAnimInjector -PcachePath=<cache> -PnewAnim=10685 -PspecFile=<tool>/examples/demonwing_chop.spec -Pstep=0 -Ploop=0 -Ppriority=6
-```
-
-Look for a line that starts with:
-
-```
-ANIM INJECT OK new=10685 built frames=10 totalTicks=51 ...
-```
-
-Gradle prints its own `BUILD SUCCESSFUL` lines after it.
-
-This writes anim `10685`: 10 frames, 51 client cycles (1.02 s). The hit lands at tick 32 (~0.64 s). If `10685` is already used in your cache and you do not want to replace it, pick a free id (for example `10686`) and put that id in the four `FightType` rows of `server/tarnish-hooks.patch` (or in your own attack rows) in Step 5.
-
-### Step 5 – Add the server code (Tarnish / OsRoyale)
-
-1. Copy `server/DemonwingDrip.java` to `game-server/src/main/java/com/osroyale/game/service/`.
-2. From your server repo root, apply the patch: `git apply <tool>/server/tarnish-hooks.patch`. If `git apply` fails because your source is different, make the same edits by hand. The patch is small and has five parts:
-   - `FightType.java` – four new fight types that play anim 10685.
-   - `WeaponInterface.java` – a new `DEMONWING_AXE` weapon interface that uses those four fight types.
-   - `Mob.java` and `Movement.java` – remember the 8-way direction the player faces, so the blood lands in front of the player.
-   - `Player.java` – one field and one call: `DemonwingDrip.tick(this);` inside `sequence()`.
-3. In `game-server/data/def/item/item_definitions.json`, set the Demonwing greataxe row to `"weapon-interface":"DEMONWING_AXE"` so the axe plays the new chop. If your server does not have the axe item yet, add the item first, or point any other weapon item at `DEMONWING_AXE` to try the chop on it.
-4. In `DemonwingDrip.java`, set `DEMONWING_GREATAXE` to your axe item id (default `28791`).
-5. Rebuild and restart the game server.
-
-## Test in game
-
-1. Start the file server, the game server and the client. Use the cache folder you injected into.
-2. Log in with an admin account and give yourself the axe (default item id `28791`).
-3. Wield the axe and stand still, out of combat. Every 4 game ticks (~2.4 s) one drop falls from the blade and lands on the tile in front of you. A puddle spreads, holds the full puddle for about 2.2 s, then disappears as the next puddle starts.
-4. Walk or turn to face a new way, then stand still again. The drop lands in the new direction.
-5. Attack a target. The wood-chop swing plays.
-
-Nothing shows up? Go to [Troubleshooting](#troubleshooting).
-
-## Customize it
-
-### Change the drop timing or the item id
-
-Top of `server/DemonwingDrip.java`:
-
-- `DEMONWING_GREATAXE` – item id that drips blood.
-- `DROP_GRAPHIC` / `SPLAT_GRAPHIC` – spotanim ids that the server sends (default `5000` / `5001`).
-- `DROP_INTERVAL` – game ticks between drops. 1 tick = 0.6 s, so 4 = 2.4 s.
-- `SPLAT_DELAY` – ticks between the falling drop and the puddle.
-
-Rebuild and restart the game server after you change this file.
-
-### Change the cache ids
-
-Top of `TarnishGfxInjector.kt`: `DROP_MODEL`, `SPLAT_MODEL`, `DROP_BASE`, `SPLAT_BASE`, `DROP_GROUP`, `SPLAT_GROUP`, `DROP_SEQ`, `SPLAT_SEQ`, `DROP_GFX`, `SPLAT_GFX`.
-
-Pick ids that are free in your cache, edit the constants, run Step 3 again, then set the same graphic ids in `DemonwingDrip.java`.
-
-### Change how the drop and puddle look
-
-Top of `TarnishGfxInjector.kt`:
-
-- `DROP_OFFSETS` – height of the drop on each frame. `0` is the floor, negative values are above it.
-- `DROP_DELAYS` – client cycles (20 ms each) per drop frame. The default fall is about 0.56 s.
-- `SPLAT_SCALES` – puddle size on each frame, in 128ths (`128` = 100%).
-- `SPLAT_DELAYS` – client cycles per puddle frame. The default spreads in about 0.26 s, holds the full puddle for about 2.2 s, then disappears as the next puddle starts. One puddle lasts 2.48 s in total.
-
-If the hold is much shorter than the drop interval, the puddle blinks. Keep the hold close to `DROP_INTERVAL` (4 ticks = 2.4 s by default), or change `DROP_INTERVAL` to match.
-
-After you edit `TarnishGfxInjector.kt`, run Step 3 again and restart the file server and the client. You do not need to rebuild the game server.
-
-### Build your own animation
-
-A spec file has one frame per line:
-
-```
-<delay> <frameBaseId> <primaryFrameId>
-```
-
-- `delay` is in client cycles (20 ms each). The sum of all delays is the animation length. A delay of `0` skips the line.
-- Everything after `#` is a comment.
-- `-Pstep=0` repeats the last frame if the animation is still playing.
-- `-Ploop=0` plays the animation once.
-- `-Ppriority=6` is a normal combat animation.
-- `-PnewAnim=<id>` is the animation id to write. Pick a free id.
-
-See `examples/demonwing_chop.spec` for the full chop. Change the delays, bases or frames, then run this in the **SwiftFUP folder**:
-
-```
-./gradlew :packing:tarnishAnimInjector -PcachePath=<cache> -PnewAnim=<id> -PspecFile=<path/to/your.spec> -Pstep=0 -Ploop=0 -Ppriority=6
-```
-
-### Clone an existing animation and change only its speed
-
-This is the easy way to retime a swing. It keeps the base animation frames, changes the delays, and removes the weapon override, so the weapon you hold is shown:
-
-```
-./gradlew :packing:tarnishAnimInjector -PcachePath=<cache> -PnewAnim=12000 -PbaseAnim=2062 -Pdelays=2,2,3,3,5,3,2,2,5,2,2 -Pstep=0 -Ploop=0 -Ppriority=6
-```
-
-Give one delay for each frame of the base animation. If the count is wrong, the tool stops and says `delays size X != frames Y`, where `Y` is the number of frames the base animation has.
-
-### Delete animations you added
-
-```
-./gradlew :packing:tarnishAnimInjector -PcachePath=<cache> -PnewAnim=0 -PdeleteAnims=12000,12001
-```
-
-Every id in the list must exist in `seq.dat`, or the tool stops without changing anything.
-
-## Troubleshooting
-
-| What you see | Why | Fix |
+| Piece | ID | Where it lives |
 | --- | --- | --- |
-| `can't open file ... tools/unpack_gfx.py` | You ran the Python command from the SwiftFUP folder. | `cd` into the tool folder, or run `python <tool>/tools/unpack_gfx.py`. |
-| `Cache directory does not exist: ...` | `<cache>` is not replaced, or it points at the wrong folder. | Use the full path of the cache folder (the one with `main_file_cache.dat`). |
-| `Spec file does not exist: ...` | `<tool>` is not replaced, or it points at the wrong folder. | Use the full path of the tool folder. |
-| `Drop model does not exist: ...` | Step 2 did not run, or `<tool>` is wrong. | Run `python tools/unpack_gfx.py` in the tool folder. Check that `gfx/blood_drop.dat` exists. |
-| `missing seq.dat` / `missing spotanim.dat` / `missing framebases.dat` | Wrong cache folder, or the cache is not a 317-format cache. | Point `<cache>` at the 317 cache your file server uses. |
-| Gradle says Java 25 is required | Stock SwiftFUP asks for JDK 25 in three modules. | Set `jvmToolchain(25)` to `jvmToolchain(21)` in `common/build.gradle.kts`, `packing/build.gradle.kts` and `server/build.gradle.kts` in your SwiftFUP folder, and make sure JDK 21 is your Java. |
-| `NOTE seq 10685 already exists; replacing it` (or another `NOTE`) | That id is already used in your cache. | The tool replaced it. To keep the old one, pick free ids and use those. |
-| `delays size X != frames Y` | Clone mode needs one delay per base frame. | Add or remove delays until the count matches `Y`. |
-| `base anim N not found` | That animation id is not in your `seq.dat`. | Use an id from your cache. |
-| `delete failed: not every id ... exists` | One of the ids to delete is not in `seq.dat`. | Check the id list. |
-| `git apply` fails | Your server source is different from Tarnish. | Make the same small edits by hand. The patch shows each change. |
-| Inject prints OK, but the game shows no change | The client or file server was running, or serves a different cache copy. | Restart the file server and the client. Make sure the file server and the client use the cache you injected into. |
-| Blood never drips | Wrong item id, server not rebuilt, or the player is moving or in combat. | Set `DEMONWING_GREATAXE` to your axe id, rebuild the game server, then stand still out of combat. |
-| Blood lands under the player or on the wrong tile | The facing changes in `Mob.java` and `Movement.java` are missing. | Apply the full patch, or make those two edits by hand. |
-| Puddle blinks or vanishes too fast | The puddle hold is shorter than the drop interval. | Raise the hold in `SPLAT_DELAYS` or lower `DROP_INTERVAL`. See [Change how the drop and puddle look](#change-how-the-drop-and-puddle-look). |
-| The axe still uses the old attack animation | The axe item is not using `DEMONWING_AXE`, or the server was not rebuilt. | Do all of Step 5: patch, set `"weapon-interface":"DEMONWING_AXE"` on the axe item, rebuild, restart. |
+| Item | `28791` — "Demonwing greataxe" | `obj.dat` / `obj.idx` (via `tarnishModelInjector`) + server `item_definitions.json` + `equipment_definitions.json` |
+| Wield model | `60002` — `demonwing_axe.dat` (19,596 bytes) | cache index 1 |
+| Inventory / ground model | `60003` — `demonwing_axe_drop.dat` (16,591 bytes) | cache index 1 |
+| Chop animation | `10685` — 10 frames, 51 cycles (1.02 s), hit at tick 32 (~0.64 s) | `seq.dat`, wired by `FightType` rows + `WeaponInterface.DEMONWING_AXE` |
+| Blood drop / puddle models | `60010` / `60011` | cache index 1 |
+| Effect frame bases / frame groups | `3990` / `3991` | `framebases.dat` / cache index 2 |
+| Effect sequences | `10680` (drop) / `10681` (puddle) | `seq.dat` |
+| Effect spotanims | `5000` (drop) / `5001` (puddle) | `spotanim.dat` |
+| Server drip | drop `5000` lands in front, puddle `5001` one tick later, every 4 ticks (2.4 s) while idle and wielding the axe | `server/DemonwingDrip.java` + `Player.sequence()` call |
 
-## IDs this tool uses
+Proof that the process repeats: the item before the axe was a sword — item `28790`, models `60000` (wield) / `60001` (inventory) — made with the same Stage 1 + Stage 2 steps from an AI image-to-3D model.
 
-| Thing | ID | Stored in |
-| --- | --- | --- |
-| Chop animation | `10685` | `seq.dat` |
-| Blood drop model | `60010` | cache index 1 |
-| Puddle model | `60011` | cache index 1 |
-| Drop / puddle frame base | `3990` / `3991` | `framebases.dat` |
-| Drop / puddle frame group | `3990` / `3991` | cache index 2 |
-| Drop / puddle sequence | `10680` / `10681` | `seq.dat` |
-| Drop / puddle spotanim | `5000` / `5001` | `spotanim.dat` |
+The IDs the shipped example files write by default (change them in the `.kt` files if they collide with your cache): anim `10685`; gfx models `60010`/`60011`, bases `3990`/`3991`, groups `3990`/`3991`, seqs `10680`/`10681`, spotanims `5000`/`5001`.
+
+## Rules that will save you hours
+
+1. **Back up the cache folder first.** Every tool writes straight into it.
+2. **The file server loads the cache into RAM at startup.** SwiftFUP reads every archive once and serves from memory. After any cache edit, restart the file server and the client. A running client never sees the change.
+3. **The client and the server keep separate item definitions.** The cache injector writes the client's copy (`obj.dat` / `obj.idx`). The game server reads `item_definitions.json` and `equipment_definitions.json`. Both must exist, or you get a blank icon or an item you cannot wield.
+4. **Fix the client's item offset loop before your new item becomes the highest id.** In Tarnish's `game-client/src/main/java/com/osroyale/ItemDefinition.java`, `for (int i = 0; i < highestFileId; i++)` must be `<=`. With `<`, the highest item id reads item 0's bytes. Rebuild the client.
+5. **`Wield` is opcode 36** (`itemAction[1]`), not opcode 35. `TarnishModelInjector` writes it correctly — only a problem if you write item records by hand.
+6. **New ids only.** The item id must be above the current highest item id in `obj.idx`. The two model ids must be free and different from each other (one for inventory, one for wield).
+7. **Verify with a fresh process.** The same `CacheLibrary` can hand back the array you just wrote, so "verify" in the same instance can lie. Run `tarnishItemDump` in a new Gradle run to read the real bytes.
+8. **Hand placement comes from the vertex weights and the export preset.** Export weapons with the `SWORD` preset and the hand anchor from Stage 1, or the weapon floats or sits wrong in the hand.
+9. **Effect models need VSKIN group 1** so custom animation frames can move them, and the effect must last close to the server's repeat interval or it blinks.
+10. **One process per server.** Kill the old game server and file server before starting new ones. Two copies writing the same player saves can corrupt them.
+
+## The guides
+
+- **[01 — Build the model](docs/01-build-the-model.md):** AI image-to-3D or Blender, hand anchor, weighting, `.dat` + `_drop.dat` export, effect models.
+- **[02 — Item and models in the cache](docs/02-item-and-models.md):** run the injector, add the server rows, the client loop fix, restart order, verify with the dump tool, update a model later.
+- **[03 — Animation](docs/03-animation.md):** spec format, build, clone + retime, delete, wire it to the weapon.
+- **[04 — Effects and server code](docs/04-effects-and-server-code.md):** inject spotanims + frames, tune the drop and puddle, drive them from the server.
+- **[05 — Troubleshooting](docs/05-troubleshooting.md):** every error message these tools print and the fix, plus the restart checklist and how to undo.
 
 ## Files in this repo
 
 | Path | What it is |
 | --- | --- |
+| `TarnishModelInjector.kt` | Adds a new item to `obj.dat` / `obj.idx` and its inventory + wield models to cache index 1. |
+| `TarnishModelReplace.kt` | Overwrites an existing model id in the cache (for iterating on a model you already injected). |
+| `TarnishItemDump.kt` | Reads an item record back out of the cache and decodes its opcodes, so you can see what is really there. |
 | `TarnishAnimInjector.kt` | Builds, clones or deletes animation sequences in `seq.dat`. |
 | `TarnishGfxInjector.kt` | Adds the blood drop and puddle graphics (models, frame bases, frame groups, sequences, spotanims). |
-| `examples/demonwing_chop.spec` | Frame list for the 10-frame wood-chop swing (10685). |
-| `gfx/blood_drop.dat.b64`, `gfx/blood_splat.dat.b64` | Models for the falling drop and the ground puddle, stored as base64 text. `tools/unpack_gfx.py` turns them into `blood_drop.dat` and `blood_splat.dat`. |
-| `tools/unpack_gfx.py` | Small Python script that decodes the two model files. Needs Python 3. |
-| `server/DemonwingDrip.java` | Server code that sends the drip graphics. |
-| `server/tarnish-hooks.patch` | Small changes in `FightType.java`, `WeaponInterface.java`, `Mob.java`, `Movement.java` and `Player.java` that the drip and the chop need. |
 | `gradle/packing-tasks.kts` | Gradle tasks to paste into SwiftFUP. |
+| `examples/demonwing_chop.spec` | Frame list for the 10-frame wood-chop swing (10685). |
+| `gfx/blood_drop.dat.b64`, `gfx/blood_splat.dat.b64` | The blood effect models, stored as base64 text. `tools/unpack_gfx.py` turns them into `blood_drop.dat` and `blood_splat.dat`. |
+| `tools/unpack_gfx.py` | Decodes the two model files. Needs Python 3. |
+| `server/DemonwingDrip.java` | Server code that plays the drip graphics on a player. |
+| `server/tarnish-hooks.patch` | Small changes in `FightType.java`, `WeaponInterface.java`, `Mob.java`, `Movement.java` and `Player.java` that the chop and the drip need. |
+| `docs/01`–`docs/05` | The stage-by-stage guides. |
+| `LICENSE` | MIT. |
 
-## Use it on another server
+## On another server base
 
-- **Cache side:** the two injectors read and write a 317-format cache directly (`seq.dat`, `spotanim.dat` and `framebases.dat` in index 0 archive 2; models in index 1; frames in index 2). They work on any cache with that layout. Newer or custom cache formats will not work as they are.
-- **Server side:** `server/DemonwingDrip.java` and the patch are written for Tarnish (OsRoyale packages under `com.osroyale`). On another server base, use the class as a guide: every game tick, while the player wields the item, stands still and is out of combat, send spotanim `5000` on the tile in front of the player, then spotanim `5001` on the same tile one tick later. Track the 8-way facing direction as shown in `Mob.java` and `Movement.java`.
+- **Cache side (Stages 2–4):** the injectors read and write a 317-format cache directly (`obj.dat`/`obj.idx`, `seq.dat`, `spotanim.dat` and `framebases.dat` in index 0 archive 2; models in index 1; frames in index 2). They work on any cache with that layout. Newer or custom cache formats will not work as they are.
+- **Server side:** `server/DemonwingDrip.java` and the patch are written for Tarnish (OsRoyale packages under `com.osroyale`). On another source, use them as the template: item and equipment rows for the item; a weapon interface + fight types for the animation; a per-tick hook that sends the graphics and tracks the 8-way facing direction.
+
+## Credits
+
+- [SwiftFUP](https://github.com/Jire/SwiftFUP) by Jire — cache library and file server.
+- [RSPS TOOLKIT](https://github.com/Rooseelvis/blender-addon-rs317-667mqo-makeup) by Rooseelvis — Blender add-on that imports/exports 317 `.dat` models and does weights, textures and colors.
+- The Blender prep scripts, the axe, the sword and the blood effect were made with Blender and Hunyuan3D 2.1.
 
 ## License
 

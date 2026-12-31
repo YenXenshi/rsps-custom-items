@@ -22,6 +22,10 @@
    - **place the grip** on the hand anchor and weight the mesh for the `SWORD` preset (exact recipe below);
    - **export**, and print `EXPORT OK`.
 
+**The script:** [`examples/blender/prep_sword.py`](../examples/blender/prep_sword.py) is the exact script from the test sword. It prints `PREP OK`, `EXPORT OK` and `PREVIEW OK`, saves `<name>.blend`, renders 2 previews, and exports `<name>.dat` + `<name>_drop.dat`. It has my machine's paths in it — change them first (see [examples/blender/README.md](../examples/blender/README.md)).
+
+Run it: `blender --background --python examples/blender/prep_sword.py -- <source.glb> <name>`
+
 Values the test sword script used:
 
 ```python
@@ -35,6 +39,8 @@ HAND = Vector((-32.2849, 0.0, 84.0625))    # weapon-hand anchor of the SWORD pre
 The axe was not AI-generated. It was built as geometry in a Blender Python script: obsidian shaft, molten gold bands, two translucent wing blades with a fire color gradient, blood-coated edges and drips. The script lifts the model so the lowest wing claw rests on the floor, puts the grip on the same hand anchor, and exports with the `SWORD` preset. Result: `demonwing_axe.dat` + `demonwing_axe_drop.dat`.
 
 This route gives you exact control and is fully repeatable: change a number, run the script, re-export.
+
+**The script:** [`examples/blender/prep_axe.py`](../examples/blender/prep_axe.py). It takes no input file; change the numbers in `build()` for your own design, and change the paths first (see [examples/blender/README.md](../examples/blender/README.md)). Run it: `blender --background --python examples/blender/prep_axe.py -- <name>` (`name` defaults to `demonwing_axe`).
 
 ### C. Model it by hand in Blender
 
@@ -85,6 +91,8 @@ A world effect (spotanim) model is tiny and skinned to one group so custom anima
 - **every vertex in vertex group `VSKIN1:` with weight `0.01`** (the exporter writes vertex skin value 1 for every vertex);
 - export with the **`"DEFAULT"`** preset (no hand placement, no `_drop.dat`);
 - RS model space: `x` right, `z` depth, `-y` is up, `y = 0` is the floor. The drop starts high (`y` negative) and falls to `y = 0`; the puddle is flat at `y = 0` and scales up from its center.
+
+**The script:** [`examples/blender/prep_blood_gfx.py`](../examples/blender/prep_blood_gfx.py) builds both models and exports them into the `exports` folder written at the top (change that path first). Run it: `blender --background --python examples/blender/prep_blood_gfx.py`.
 
 The two models came out as `blood_drop.dat` (1034 bytes) and `blood_splat.dat` (2623 bytes). They are packed in this repo (`gfx/*.dat.b64`) and decoded by `tools/unpack_gfx.py`.
 

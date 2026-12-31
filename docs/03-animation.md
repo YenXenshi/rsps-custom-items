@@ -16,9 +16,9 @@ A spec file has one line per frame:
 
 - `delay` is in client cycles. The sum of all delays is the animation length. A delay of `0` skips the line.
 - Everything after `#` is a comment.
-- Where do the frame ids come from? They are ids inside your cache's animation data. The shipped spec (`examples/demonwing_chop.spec`) uses Tarnish frame ids: bases `1744` (7 windup frames), `219` (2 downstroke frames), `300` (stand up), primary frames `242, 118, 353, 327, 201, 253, 80, 50, 51, 131`. On your cache, either use frames from your own `seq.dat` or start with Option B, which needs no frame ids.
+- Where do the frame ids come from? They are ids inside your cache's animation data. The shipped spec (`examples/demonwing_chop.spec`) uses Tarnish frame ids: bases `1744` (7 windup frames), `219` (2 downstroke frames), `300` (stand up), primary frames `242, 118, 353, 327, 201, 253, 80, 50, 51, 131`. On your cache, either use frames from your own `seq.dat` or start with Option B, which needs no frame ids. (This repo has no tool that lists frame ids out of `seq.dat` yet.)
 
-The chop spec: 10 frames, delays `2,3,3,4,7,4,6,3,11,8` = **51 cycles = 1.02 s**. The hit lands at the first frame of the downstroke, after `2+3+3+4+7+4+6+3 = 32` cycles (~0.64 s).
+The chop spec: 10 frames, delays `2,3,3,4,7,4,6,3,11,8` = **51 cycles = 1.02 s**. The impact frame (base `219`, primary `51`) starts after `2+3+3+4+7+4+6+3 = 32` cycles (~0.64 s). The downstroke frame before it (`219` / `50`) starts at 29 cycles.
 
 Run from the **SwiftFUP folder**:
 

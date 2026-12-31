@@ -39,7 +39,7 @@ Tested on the Tarnish cache (317 layout: `seq.dat`, `spotanim.dat`, `framebases.
 The commands below run from two different folders. Replace `<cache>` with your cache folder and `<tool>` with the full path of this tool folder (the folder that holds this README).
 
 - Commands that start with `./gradlew` run from the `SwiftFUP` folder.
-- The Python command in step 2 runs from **this tool folder**, not from `SwiftFUP`. If you are in another folder, run `python <tool>/tools/unpack_gfx.py` instead. The script finds its files by itself.
+- The Python command in section 2 (Add the blood drip graphics) runs from **this tool folder**, not from `SwiftFUP`. If you are in another folder, run `python <tool>/tools/unpack_gfx.py` instead. The script finds its files by itself.
 
 ## 1. Build the chop animation
 

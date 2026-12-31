@@ -100,7 +100,7 @@
 
 ## Undo everything
 
-1. Restore the cache folder from your backup, then restart the file server + client. (Or delete the added rows: run the injectors is not reversible — a backup is the clean undo. `tarnishAnimInjector -PdeleteAnims=<ids>` removes sequences you added.)
+1. Restore the cache folder from your backup, then restart the file server + client. The item and model injectors are not reversible — a cache backup is the clean undo. (`tarnishAnimInjector -PdeleteAnims=<ids>` removes sequences you added.)
 2. Remove your rows from `item_definitions.json` and `equipment_definitions.json`.
 3. Revert the patched Java files (`git checkout` on `FightType.java`, `WeaponInterface.java`, `Mob.java`, `Movement.java`, `Player.java`) and delete `DemonwingDrip.java`.
 4. Rebuild + restart the game server.

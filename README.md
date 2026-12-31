@@ -34,18 +34,23 @@ Shown after [Setup once](#setup-once). Every `<...>` is a placeholder — replac
 #   my_item.dat       (wield model)
 #   my_item_drop.dat  (inventory + ground model)
 
-# STAGE 2  Item + models into the cache        [run in the SwiftFUP folder]
+# STAGE 2  Item + models into the cache
+#   in the SwiftFUP folder:
 ./gradlew :packing:tarnishModelInjector -PcachePath=<cache> -PitemId=29000 -PitemName="My Sword" -PinventoryModelId=60020 -PinventoryDat=<path>/my_item_drop.dat -PwieldModelId=60021 -PwieldDat=<path>/my_item.dat -Pweight=200
 #   then add the item + equipment rows to the server JSON  (docs/02)
 
-# STAGE 3  Optional: animation                [run in the SwiftFUP folder]
+# STAGE 3  Optional: animation
+#   in the SwiftFUP folder:
 ./gradlew :packing:tarnishAnimInjector -PcachePath=<cache> -PnewAnim=10686 -PspecFile=<path>/my_chop.spec -Pstep=0 -Ploop=0 -Ppriority=6
 
 # STAGE 4  Optional: blood effect
-python tools/unpack_gfx.py                    [run in the TOOL folder]
-./gradlew :packing:tarnishGfxInjector -PcachePath=<cache> -PdropDat=<tool>/gfx/blood_drop.dat -PsplatDat=<tool>/gfx/blood_splat.dat   [SwiftFUP folder]
+#   4a, in the TOOL folder:
+python tools/unpack_gfx.py
+#   4b, in the SwiftFUP folder:
+./gradlew :packing:tarnishGfxInjector -PcachePath=<cache> -PdropDat=<tool>/gfx/blood_drop.dat -PsplatDat=<tool>/gfx/blood_splat.dat
 
-# STAGE 5  Verify the item record in the cache [run in the SwiftFUP folder]
+# STAGE 5  Verify the item record in the cache
+#   in the SwiftFUP folder:
 ./gradlew :packing:tarnishItemDump -PcachePath=<cache> -PitemId=29000
 ```
 

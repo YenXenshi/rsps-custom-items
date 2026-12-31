@@ -15,6 +15,24 @@ index 7b109dea..86c593f0 100644
      CROSSBOW_ACCURATE(4230, 6, 7, 43, 0, 1772, Equipment.RANGED_OFFENSE, FightStyle.ACCURATE),
      CROSSBOW_RAPID(4230, 5, 7, 43, 1, 1771, Equipment.RANGED_OFFENSE, FightStyle.AGGRESSIVE),
      CROSSBOW_LONGRANGE(4230, 6, 9, 43, 2, 1770, Equipment.RANGED_OFFENSE, FightStyle.DEFENSIVE),
+diff --git a/game-server/src/main/java/com/osroyale/game/world/entity/combat/weapon/WeaponInterface.java b/game-server/src/main/java/com/osroyale/game/world/entity/combat/weapon/WeaponInterface.java
+index c94199fc..8217a500 100644
+--- a/game-server/src/main/java/com/osroyale/game/world/entity/combat/weapon/WeaponInterface.java
++++ b/game-server/src/main/java/com/osroyale/game/world/entity/combat/weapon/WeaponInterface.java
+@@ -272,6 +272,13 @@ public enum WeaponInterface {
+             FightType.GREATAXE_BLOCK
+     }),
+ 
++    DEMONWING_AXE(1698, "demonwing_axe", 1701, 7498, 7499, 7591, new FightType[]{
++            FightType.DEMONWING_CHOP,
++            FightType.DEMONWING_HACK,
++            FightType.DEMONWING_SMASH,
++            FightType.DEMONWING_BLOCK
++    }),
++
+     KARIL_CROSSBOW(1764, "crossbow", 1767, 7548, 7549, 7561, new FightType[]{
+             FightType.KARIL_CROSSBOW_ACCURATE,
+             FightType.KARIL_CROSSBOW_RAPID,
 diff --git a/game-server/src/main/java/com/osroyale/game/world/entity/mob/Mob.java b/game-server/src/main/java/com/osroyale/game/world/entity/mob/Mob.java
 index a02c10f2..fc6899c2 100644
 --- a/game-server/src/main/java/com/osroyale/game/world/entity/mob/Mob.java

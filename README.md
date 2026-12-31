@@ -119,7 +119,7 @@ The IDs the shipped example files write by default (change them in the `.kt` fil
 
 ## The guides
 
-- **[01 — Build the model](docs/01-build-the-model.md):** AI image-to-3D or Blender, hand anchor, weighting, `.dat` + `_drop.dat` export, effect models.
+- **[01 — Build the model](docs/01-build-the-model.md):** AI image-to-3D or Blender, hand anchor, weighting, `.dat` + `_drop.dat` export, effect models. Includes the three [Blender prep scripts](examples/blender/).
 - **[02 — Item and models in the cache](docs/02-item-and-models.md):** run the injector, add the server rows, the client loop fix, restart order, verify with the dump tool, update a model later.
 - **[03 — Animation](docs/03-animation.md):** spec format, build, clone + retime, delete, wire it to the weapon.
 - **[04 — Effects and server code](docs/04-effects-and-server-code.md):** inject spotanims + frames, tune the drop and puddle, drive them from the server.
@@ -136,6 +136,7 @@ The IDs the shipped example files write by default (change them in the `.kt` fil
 | `TarnishGfxInjector.kt` | Adds the blood drop and puddle graphics (models, frame bases, frame groups, sequences, spotanims). |
 | `gradle/packing-tasks.kts` | Gradle tasks to paste into SwiftFUP. |
 | `examples/demonwing_chop.spec` | Frame list for the 10-frame wood-chop swing (10685). |
+| `examples/blender/` | The three Blender prep scripts that made the tested models: `prep_sword.py`, `prep_axe.py`, `prep_blood_gfx.py`. Its `README.md` lists the hardcoded paths to change. |
 | `gfx/blood_drop.dat.b64`, `gfx/blood_splat.dat.b64` | The blood effect models, stored as base64 text. `tools/unpack_gfx.py` turns them into `blood_drop.dat` and `blood_splat.dat`. |
 | `tools/unpack_gfx.py` | Decodes the two model files. Needs Python 3. |
 | `server/DemonwingDrip.java` | Server code that plays the drip graphics on a player. |

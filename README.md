@@ -36,7 +36,10 @@ Tested on the Tarnish cache (317 layout: `seq.dat`, `spotanim.dat`, `framebases.
 3. Paste the tasks from `gradle/packing-tasks.kts` at the end of `SwiftFUP/packing/build.gradle.kts`.
 4. If Gradle asks for Java 25, change `jvmToolchain(25)` to `jvmToolchain(21)` in that file.
 
-Run the commands below from the `SwiftFUP` folder. Replace `<cache>` with your cache folder and `<tool>` with this folder.
+The commands below run from two different folders. Replace `<cache>` with your cache folder and `<tool>` with the full path of this tool folder (the folder that holds this README).
+
+- Commands that start with `./gradlew` run from the `SwiftFUP` folder.
+- The Python command in step 2 runs from **this tool folder**, not from `SwiftFUP`. If you are in another folder, run `python <tool>/tools/unpack_gfx.py` instead. The script finds its files by itself.
 
 ## 1. Build the chop animation
 
@@ -62,13 +65,15 @@ To use the chop: apply the `FightType.java` part of `server/tarnish-hooks.patch`
 
 ## 2. Add the blood drip graphics
 
-First decode the two model files (creates `gfx/blood_drop.dat` and `gfx/blood_splat.dat` next to the `.b64` files):
+First decode the two model files. Open a terminal in **this tool folder** (the folder that holds this README) and run:
 
 ```
 python tools/unpack_gfx.py
 ```
 
-Then inject them into the cache:
+This writes `gfx/blood_drop.dat` and `gfx/blood_splat.dat` next to the `.b64` files. Both `.dat` files must exist before the next command.
+
+Then inject them into the cache. Run this from the `SwiftFUP` folder:
 
 ```
 ./gradlew :packing:tarnishGfxInjector -PcachePath=<cache> -PdropDat=<tool>/gfx/blood_drop.dat -PsplatDat=<tool>/gfx/blood_splat.dat

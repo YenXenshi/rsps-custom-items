@@ -79,13 +79,13 @@ In the **SwiftFUP folder** (use free ids — `29000`, `60020`, `60021` are examp
 
 Look for `INJECT OK item=29000 ...`. `-PinventoryDat` is the `_drop.dat`; `-PwieldDat` is the `.dat`. `-Pweight` is in 1/100 units (`200` = `2.0`).
 
-Then add two rows in the **Tarnish folder**, in `game-server/data/def/item/item_definitions.json`:
+Then add two rows in the **Tarnish folder**. In `game-server/data/def/item/item_definitions.json`:
 
 ```json
 {"id":29000,"name":"My Sword","weight":2.0,"equipment-slot":"WEAPON","weapon-interface":"SWORD","attack-slash":40,"bonus-strength":40}
 ```
 
-and in `game-server/data/def/equipment/equipment_definitions.json`:
+In `game-server/data/def/equipment/equipment_definitions.json`:
 
 ```json
 {"id":29000,"type":"WEAPON","name":"My Sword","requirements":[],"bonuses":[0,40,0,0,0,0,0,0,0,0,40,0,0,0]}
@@ -117,7 +117,7 @@ In the **SwiftFUP folder**:
 ./gradlew :packing:tarnishGfxInjector -PcachePath=<cache> -PdropDat=<tool>/gfx/blood_drop.dat -PsplatDat=<tool>/gfx/blood_splat.dat
 ```
 
-In the **Tarnish folder**: copy `server/DemonwingDrip.java` to `game-server/src/main/java/com/osroyale/game/service/`, then apply the server patch:
+In the **Tarnish folder**, copy `<tool>/server/DemonwingDrip.java` to `game-server/src/main/java/com/osroyale/game/service/`, then apply the server patch:
 
 ```
 git apply <tool>/server/tarnish-hooks.patch
@@ -141,11 +141,11 @@ Check the cache without the game (in the **SwiftFUP folder**):
 
 ## Ids used in the examples
 
-The blood injector and the server class use these ids by default. Change the constants at the top of the file if they collide with your cache.
+The blood effect and server classes use these ids by default. Change the constants at the top of the file if they collide with your cache.
 
-- Animation id in the examples: `10685`. Pick a free id with `-PnewAnim=<id>`.
 - Blood effect (`TarnishGfxInjector.kt`): models `60010` / `60011`, frame bases and groups `3990` / `3991`, sequences `10680` / `10681`, spotanims `5000` / `5001`.
 - Server drip (`DemonwingDrip.java`): item `28791`, graphics `5000` / `5001`.
+- Chop animation: `10685`. Pick a free id with `-PnewAnim=<id>`.
 
 ## Other server bases
 

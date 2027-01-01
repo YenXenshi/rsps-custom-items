@@ -4,78 +4,116 @@
 Usage:
     python install.py <path-to-SwiftFUP-folder>
 
-Copies the 5 Tarnish*.kt injectors from this folder into
-SwiftFUP/packing/src/main/kotlin/org/jire/swiftfup/packing/
-and adds the 5 Gradle tasks from gradle/packing-tasks.kts to
-SwiftFUP/packing/build.gradle.kts. Safe to run twice.
+Copies the 5 Tarnish*.kt injectors into
+SwiftFUP/packing/src/main/kotlin/org/jire/swiftfup/packing/ and adds
+the Gradle tasks from gradle/packing-tasks.kts to
+SwiftFUP/packing/build.gradle.kts. Safe to run again.
 """
+import re
 import shutil
 import sys
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parent
 TASKS_FILE = KIT / "gradle" / "packing-tasks.kts"
-
+INJECTORS = (
+    "TarnishModelInjector.kt",
+    "TarnishModelReplace.kt",
+    "TarnishItemDump.kt",
+    "TarnishAnimInjector.kt",
+    "TarnishGfxInjector.kt",
+)
 PACKAGE_DIR = Path("packing/src/main/kotlin/org/jire/swiftfup/packing")
 BUILD_FILE = Path("packing/build.gradle.kts")
-
-TASK_NAMES = (
-    "tarnishModelInjector",
-    "tarnishModelReplace",
-    "tarnishItemDump",
-    "tarnishAnimInjector",
-    "tarnishGfxInjector",
-)
+TASK_HEADER = re.compile(r'tasks\.register<JavaExec>\("(\w+)"\)')
 
 
 def usage():
     print(__doc__.strip())
 
 
-def main(argv):
-    if len(argv) != 2 or argv[1] in ("-h", "--help"):
-        usage()
-        return 0 if len(argv) == 2 else 2
+def task_blocks(text):
+    """Return (task name, code) pairs from the Gradle task snippet."""
+    blocks = []
+    for chunk in re.split(r"\n\s*\n(?=tasks\.register<JavaExec>)", text.strip()):
+        match = TASK_HEADER.match(chunk)
+        if match:
+            blocks.append((match.group(1), chunk.strip()))
+    return blocks
 
-    target = Path(argv[1]).expanduser().resolve()
+
+def main(argv):
+    args = argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        usage()
+        return 0
+    if len(args) != 1:
+        usage()
+        return 2
+
+    target = Path(args[0]).expanduser().resolve()
     package_dir = target / PACKAGE_DIR
     build_file = target / BUILD_FILE
 
+    if not target.is_dir():
+        print(f"Folder not found: {target}")
+        return 1
     if not package_dir.is_dir() or not build_file.is_file():
         print(f"Not a SwiftFUP folder: {target}")
         print(f"Expected {PACKAGE_DIR.as_posix()} and {BUILD_FILE.as_posix()} inside it.")
         return 1
 
-    sources = sorted(KIT.glob("Tarnish*.kt"))
-    if not sources:
-        print(f"Missing injector files in {KIT}")
+    missing = [name for name in INJECTORS if not (KIT / name).is_file()]
+    if not TASKS_FILE.is_file():
+        missing.append(TASKS_FILE.relative_to(KIT).as_posix())
+    if missing:
+        print(f"Missing kit files in {KIT}: {', '.join(missing)}")
+        return 1
+
+    try:
+        blocks = task_blocks(TASKS_FILE.read_text(encoding="utf-8"))
+        if len(blocks) != len(INJECTORS):
+            print(f"Expected {len(INJECTORS)} tasks in {TASKS_FILE}, found {len(blocks)}.")
+            return 1
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"Could not read {TASKS_FILE}: {error}")
         return 1
 
     print(f"SwiftFUP folder: {target}")
 
-    for src in sources:
-        dst = package_dir / src.name
-        if dst.is_file() and dst.read_bytes() == src.read_bytes():
-            print(f"  same     {src.name}")
-            continue
-        shutil.copyfile(src, dst)
-        print(f"  copied   {src.name}")
+    try:
+        for name in INJECTORS:
+            src = KIT / name
+            dst = package_dir / name
+            if dst.is_file() and dst.read_bytes() == src.read_bytes():
+                print(f"  same     {name}")
+            else:
+                shutil.copyfile(src, dst)
+                print(f"  copied   {name}")
+    except OSError as error:
+        print(f"Could not write injector: {error}")
+        print("Close any program that has the files open and run the command again.")
+        return 1
 
-    build_text = build_file.read_text(encoding="utf-8")
-    present = [name for name in TASK_NAMES if f'"{name}"' in build_text]
-    if len(present) == len(TASK_NAMES):
-        print("  tasks    already in packing/build.gradle.kts")
-    elif present:
-        print("  tasks    packing/build.gradle.kts already has some kit tasks; not changed.")
-        print("           Add the missing ones from gradle/packing-tasks.kts by hand.")
-    else:
-        lines = TASKS_FILE.read_text(encoding="utf-8").splitlines()
-        snippet = "\n".join(
-            line for line in lines if not line.startswith("// Paste at the end")
-        ).strip()
-        with build_file.open("w", encoding="utf-8", newline="\n") as f:
-            f.write(build_text.rstrip() + "\n\n" + snippet + "\n")
-        print("  added    5 Gradle tasks to packing/build.gradle.kts")
+    try:
+        raw = build_file.read_bytes()
+        newline = "\r\n" if b"\r\n" in raw else "\n"
+        build_text = raw.decode("utf-8")
+        to_add = [(name, code) for name, code in blocks if f'"{name}"' not in build_text]
+        if not to_add:
+            print("  tasks    already in packing/build.gradle.kts")
+        else:
+            added = (newline + newline).join(
+                code.replace("\n", newline) for _, code in to_add
+            )
+            base = build_text.rstrip()
+            text = (base + newline + newline if base else "") + added + newline
+            build_file.write_bytes(text.encode("utf-8"))
+            print(f"  added    {len(to_add)} Gradle tasks to packing/build.gradle.kts")
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"Could not update {BUILD_FILE.as_posix()}: {error}")
+        print("Close any program that has the file open and run the command again.")
+        return 1
 
     print()
     print("Done. Next: run the Gradle tasks from your SwiftFUP folder (README.md, Quick start, step 3).")

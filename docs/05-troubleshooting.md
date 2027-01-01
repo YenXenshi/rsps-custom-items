@@ -4,7 +4,7 @@
 
 1. Stop the client. Stop the SwiftFUP file server.
 2. Make the cache changes (injectors).
-3. Start the file server again. **SwiftFUP loads the cache into RAM once at startup** — a running file server never sees cache edits. Wait for it to be ready.
+3. Start the file server again. **SwiftFUP loads the cache into RAM once at startup** — a running file server never sees cache edits. Wait until it is ready.
 4. Restart the game server if you changed Java or the JSON definitions (rebuild first if Java changed).
 5. Start the client. It downloads the new cache from the file server. Tarnish keeps its downloaded copy in `%USERPROFILE%\.tarnish\cache`; if the client still shows old data after a restart, close the client and delete that folder so it downloads fresh.
 6. Check processes: exactly **one** game server and **one** file server. Kill old copies before starting new ones — two copies writing the same player saves can corrupt them.
@@ -68,7 +68,7 @@
 | What you see | Fix |
 | --- | --- |
 | Gradle says Java 25 is required | Stock SwiftFUP asks for JDK 25 in three modules. Set `jvmToolchain(25)` to `jvmToolchain(21)` in `common/build.gradle.kts`, `packing/build.gradle.kts` and `server/build.gradle.kts` in your SwiftFUP folder, and make sure JDK 21 is your Java. The `client` module uses JDK 11; Gradle downloads it on the first run with internet. |
-| Unknown task `tarnish...` | The `.kt` files or the tasks from `gradle/packing-tasks.kts` are not in SwiftFUP. Redo Setup once. |
+| Unknown task `tarnish...` | The `.kt` files or the tasks from `gradle/packing-tasks.kts` are not in SwiftFUP. Run `python install.py <SwiftFUP folder>` again from the tool folder. |
 
 ## In game: the item
 

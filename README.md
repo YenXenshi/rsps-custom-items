@@ -1,12 +1,13 @@
 # 317 Custom Item Kit
 
-**Copy these files into your server project and run them.** You get a real custom RuneScape item in your 317 cache: its models, its inventory icon, its own attack animation and custom effects.
+**This kit puts a custom item in your 317 cache:** its models, its inventory icon, its own attack animation and custom effects.
 
-Blender scripts → cache injectors → server files. The sword and the Demonwing greataxe are the proof these files work. Make your own item with them.
+Blender scripts → cache injectors → server files. The test sword and the Demonwing greataxe were made with these files. Make your own item with them.
 
 ## What you need
 
-- [SwiftFUP](https://github.com/Jire/SwiftFUP) (the cache tool and file server) and a 317 cache you can edit.
+- [SwiftFUP](https://github.com/Jire/SwiftFUP): the cache tool and file server.
+- A **317 cache** you can edit, and a **317 game server** (the server steps here use Tarnish / OsRoyale).
 - **JDK 21**, Git, Python 3.
 - **Blender 4.5+** and the [RSPS TOOLKIT](https://github.com/Rooseelvis/blender-addon-rs317-667mqo-makeup) add-on. Hunyuan3D 2.1 is optional (AI image to 3D).
 - **Back up your cache folder first.** Stop the file server and the client before any cache write.
@@ -16,10 +17,10 @@ Blender scripts → cache injectors → server files. The sword and the Demonwin
 | Path | What it is |
 | --- | --- |
 | `install.py` | One command: copies the 5 injectors into your SwiftFUP folder and adds the Gradle tasks. |
-| `examples/blender/` | 3 Blender 4.5 scripts: `prep_sword.py` (AI `.glb` → weapon), `prep_axe.py` (build a weapon from code), `prep_blood_gfx.py` (drop + puddle effect models). The paths to change first are in [examples/blender/README.md](examples/blender/README.md). |
+| `examples/blender/` | 3 Blender 4.5 scripts: `prep_sword.py` (AI `.glb` → weapon), `prep_axe.py` (build a weapon from code), `prep_blood_gfx.py` (drop + puddle effect models). |
 | `TarnishModelInjector.kt` | Adds a new item to `obj.dat` / `obj.idx` and its inventory + wield models to cache index 1. |
 | `TarnishModelReplace.kt` | Overwrites an existing model id (update a model you already injected). |
-| `TarnishItemDump.kt` | Reads an item record back out of the cache, so you can see what is really there. |
+| `TarnishItemDump.kt` | Reads an item record and its models back from the cache, so you can see what is really there. |
 | `TarnishAnimInjector.kt` | Builds, clones or deletes animation sequences in `seq.dat`. |
 | `TarnishGfxInjector.kt` | Adds the blood drop and puddle graphics (models, frames, sequences, spotanims). |
 | `gradle/packing-tasks.kts` | The Gradle tasks for the injectors. `install.py` adds them for you. |
@@ -31,11 +32,12 @@ Blender scripts → cache injectors → server files. The sword and the Demonwin
 
 Folders used below:
 
-- **tool folder** — this repo on your disk.
+- **tool folder** — this repo on your disk (shown as `<tool>` in commands).
 - **SwiftFUP folder** — your SwiftFUP checkout: the folder with `gradlew` / `gradlew.bat`.
 - **cache folder** — the cache your file server serves (`game-server/data/cache` on Tarnish). It holds `main_file_cache.dat` and `main_file_cache.idx0`, `idx1`, ...
+- **Tarnish folder** — your Tarnish server checkout: the folder with `game-server/` and `game-client/`.
 
-Use full paths with forward slashes, for example `C:/tarnish/game-server/data/cache`. On Windows PowerShell or CMD use `.\gradlew.bat` in place of `./gradlew`.
+Use full paths with forward slashes, for example `C:/tarnish/game-server/data/cache`. On Windows, use `.\gradlew.bat` in place of `./gradlew`, and put quotes around paths with spaces.
 
 ## Quick start
 
@@ -47,7 +49,7 @@ In the **tool folder**:
 python install.py <SwiftFUP folder>
 ```
 
-It copies the 5 `Tarnish*.kt` injectors into `SwiftFUP/packing/src/main/kotlin/org/jire/swiftfup/packing/` and adds the 5 Gradle tasks to `SwiftFUP/packing/build.gradle.kts`. It prints what it added and is safe to run twice.
+It copies the 5 `Tarnish*.kt` injectors into `SwiftFUP/packing/src/main/kotlin/org/jire/swiftfup/packing/` and adds the 5 Gradle tasks to `SwiftFUP/packing/build.gradle.kts`. It prints what it added and is safe to run again.
 
 If Gradle then asks for Java 25: change `jvmToolchain(25)` to `jvmToolchain(21)` in `common/build.gradle.kts`, `packing/build.gradle.kts` and `server/build.gradle.kts` in your SwiftFUP folder.
 
@@ -75,23 +77,21 @@ In the **SwiftFUP folder** (use free ids — `29000`, `60020`, `60021` are examp
 ./gradlew :packing:tarnishModelInjector -PcachePath=<cache> -PitemId=29000 -PitemName="My Sword" -PinventoryModelId=60020 -PinventoryDat=<path>/my_sword_drop.dat -PwieldModelId=60021 -PwieldDat=<path>/my_sword.dat -Pweight=200
 ```
 
-Look for `INJECT OK item=29000 ...`. `-PinventoryDat` is the `_drop.dat`; `-PwieldDat` is the `.dat`.
+Look for `INJECT OK item=29000 ...`. `-PinventoryDat` is the `_drop.dat`; `-PwieldDat` is the `.dat`. `-Pweight` is in 1/100 units (`200` = `2.0`).
 
-Then add two rows to your game server data (Tarnish paths):
-
-`game-server/data/def/item/item_definitions.json`:
+Then add two rows in the **Tarnish folder**, in `game-server/data/def/item/item_definitions.json`:
 
 ```json
 {"id":29000,"name":"My Sword","weight":2.0,"equipment-slot":"WEAPON","weapon-interface":"SWORD","attack-slash":40,"bonus-strength":40}
 ```
 
-`game-server/data/def/equipment/equipment_definitions.json`:
+and in `game-server/data/def/equipment/equipment_definitions.json`:
 
 ```json
 {"id":29000,"type":"WEAPON","name":"My Sword","requirements":[],"bonuses":[0,40,0,0,0,0,0,0,0,0,40,0,0,0]}
 ```
 
-First item only: in `game-client/src/main/java/com/osroyale/ItemDefinition.java`, change `i < highestFileId` to `i <= highestFileId` and rebuild the client (`./gradlew :game-client:shadowJar`). Without it the newest item id shows item 0. Details: [docs/02](docs/02-item-and-models.md).
+**One-time client fix:** in the **Tarnish folder**, edit `game-client/src/main/java/com/osroyale/ItemDefinition.java`: change `i < highestFileId` to `i <= highestFileId`. Then rebuild the client (`./gradlew :game-client:shadowJar`). Without it the newest item id shows item 0. Details: [docs/02](docs/02-item-and-models.md).
 
 ### 4. Optional: own attack animation
 
@@ -117,7 +117,7 @@ In the **SwiftFUP folder**:
 ./gradlew :packing:tarnishGfxInjector -PcachePath=<cache> -PdropDat=<tool>/gfx/blood_drop.dat -PsplatDat=<tool>/gfx/blood_splat.dat
 ```
 
-In your Tarnish folder: copy `server/DemonwingDrip.java` to `game-server/src/main/java/com/osroyale/game/service/`, then apply the server patch from the Tarnish root:
+In the **Tarnish folder**: copy `server/DemonwingDrip.java` to `game-server/src/main/java/com/osroyale/game/service/`, then apply the server patch:
 
 ```
 git apply <tool>/server/tarnish-hooks.patch
@@ -127,7 +127,7 @@ Set `DEMONWING_GREATAXE` in `DemonwingDrip.java` to your item id. Details and tu
 
 ### 6. See it in game
 
-1. Stop the client. Stop the file server. Start the file server again, then the client. **SwiftFUP loads the cache into RAM once at startup** — it never sees cache edits while it runs.
+1. Restart the file server, then the client. **SwiftFUP loads the cache into RAM once at startup** — it never sees cache edits while it runs.
 2. Rebuild and restart the game server if you changed Java or JSON.
 3. Spawn item `29000`, check the icon, wield it, attack.
 
@@ -164,7 +164,7 @@ The blood injector and the server class use these ids by default. Change the con
 
 - [SwiftFUP](https://github.com/Jire/SwiftFUP) by Jire — cache library and file server.
 - [RSPS TOOLKIT](https://github.com/Rooseelvis/blender-addon-rs317-667mqo-makeup) by Rooseelvis — Blender add-on for 317 `.dat` models.
-- The prep scripts, sword, axe and blood effect were made with Blender and Hunyuan3D 2.1.
+- The prep scripts, sword, axe and blood effect were made with Blender. The test sword started from a Hunyuan3D 2.1 mesh.
 
 ## License
 
